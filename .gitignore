@@ -1,0 +1,18 @@
+# 运行产物 / 日志 / 锁 / 备份
+orchestrator/auto_daily.log
+orchestrator/auto_daily.lock
+orchestrator/python_path.txt
+orchestrator/_selftest.py
+orchestrator/_selftest.log
+orchestrator/__pycache__/
+orchestrator/*.pyc
+orchestrator/config.json.bak
+orchestrator/config.json.before-*
+orchestrator/app.json.bak*
+
+# 本机快捷方式（路径是机器相关的）
+*.lnk
+
+# 一次性脚本
+orchestrator/_*.py
+*.tmp

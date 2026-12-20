@@ -1,0 +1,152 @@
+{
+  "_说明": "三个游戏日常脚本的【全自动】串行编排配置：依次启动、各自跑完、自动关闭、最后关机。改完直接重新点『开始执行』即可，无需重启程序（也可以在程序里点『重载配置』）。字段含义见 README.md。",
+  "_顺序": "绝区零 → 终末地 → 异环。异环放最后，因为它关闭后一段时间会自动弹出 NTE 启动器，放最后不干扰别的阶段。",
+  "title": "游戏日常编排器 —— 绝区零 → 终末地 → 异环",
+  "window_size": "1020x700",
+  "auto_start_delay_sec": 5,
+  "schedule": {
+    "enabled": false,
+    "time": "07:30"
+  },
+  "updates": {
+    "_说明": "开跑前检查三个工具的新版本。默认 apply=false —— 只报告、不安装：实测「先升级再启动」会让 OneDragon 启动器 3 秒内 exit 1，ok-nte 升级时还会把界面实例拉起来挡住阶段 3。两个工具本来就会在启动时自更新；真要手动装一遍用 `python auto_daily.py --update-only`。",
+    "enabled": true,
+    "apply": false,
+    "total_timeout_sec": 1800,
+    "http_proxy": "",
+    "oknte": {
+      "_说明": "查版本用只读 git tag（不碰启动器）；apply 默认继承全局 false。启动器接口 --update-to-version 只在 --update-only 里用，装完会清掉残留实例。",
+      "enabled": true,
+      "exe": "F:\\Tools\\ok-nte\\ok-nte.exe",
+      "app_json": "F:\\Tools\\ok-nte\\data\\apps\\ok-nte\\app.json",
+      "number_versions": 3,
+      "release_only": true,
+      "api_timeout_sec": 120,
+      "update_timeout_sec": 900,
+      "repo": "F:\\Tools\\ok-nte\\data\\apps\\ok-nte\\repo",
+      "git_url": "https://cnb.cool/BnanZ0/ok-nte-update.git",
+      "git_timeout_sec": 120
+    },
+    "onedragon": {
+      "_说明": "只比对远端哈希、默认不 pull：它自己的启动器每次启动都会 git fetch 自更新，我们抢先 pull 会让它启动失败。--update-only 时才会真 pull。",
+      "enabled": true,
+      "path": "F:\\Tools\\ZenlessZoneZero-OneDragon-v2.4.6-Full-Environment",
+      "remote": "origin",
+      "branch": "main",
+      "git_timeout_sec": 600
+    },
+    "maaend": {
+      "_说明": "MaaEnd 是整包替换，会覆盖 MXU 里的配置，所以只查版本、提示你去手动下，不自动装。",
+      "enabled": true,
+      "check_only": true,
+      "path": "F:\\Tools\\MaaEnd-win-x86_64-v2.11.0",
+      "repo": "MaaXYZ/MaaEnd"
+    }
+  },
+  "stages": [
+    {
+      "name": "1. 绝区零 ZZZ（OneDragon 一条龙）",
+      "enabled": true,
+      "description": "直接用 OneDragon 自带 venv 跑一条龙模块（无界面、无点击），它自己会打开绝区零、跑完日常并关闭游戏。",
+      "_原理": "OneDragon-Launcher.exe -o 非管理员时会 pyuac 自提权后立刻以退出码 0 退出（假退出码），所以不用 exe，直接跑 zzz_od.application.zzz_application_launcher（相当于 -o 模式）。该模块本身不接受 -o。",
+      "cmd": [
+        "F:\\Tools\\ZenlessZoneZero-OneDragon-v2.4.6-Full-Environment\\.venv\\Scripts\\python.exe",
+        "-m",
+        "zzz_od.application.zzz_application_launcher"
+      ],
+      "env": {
+        "PYTHONPATH": "F:\\Tools\\ZenlessZoneZero-OneDragon-v2.4.6-Full-Environment\\src"
+      },
+      "cwd": "F:\\Tools\\ZenlessZoneZero-OneDragon-v2.4.6-Full-Environment",
+      "log_file": "F:\\Tools\\ZenlessZoneZero-OneDragon-v2.4.6-Full-Environment\\.log\\log.txt",
+      "success_patterns": [
+        "指令\\[\\s*一条龙\\s*\\]\\s*执行成功\\s*返回状态\\s*全部结束",
+        "指令\\[\\s*通知\\s*\\]\\s*执行成功\\s*返回状态\\s*成功"
+      ],
+      "_标记说明": "第一条是一条龙整条流程的收尾；第二条是『通知』应用——它是应用组里排在最后的一个，用户指出可以用它判断日常结束，两条都会在同一秒内先后打印，互为兜底。",
+      "_failure_说明": "退出码才是真正的失败信号（一条龙流程失败时模块仍会返回 0，所以只用日志成功标记判完成）；失败行太杂，这里留空避免误判。",
+      "failure_patterns": [],
+      "manual_start": {
+        "enabled": false,
+        "hint": "",
+        "prompt_after_sec": 0
+      },
+      "timeout_sec": 10800,
+      "idle_timeout_sec": 2400,
+      "poll_sec": 3,
+      "settle_sec": 180,
+      "settle_min_sec": 60,
+      "pause_on_failure": false,
+      "close_processes": [],
+      "close_extra_processes": [
+        "OneDragon-Launcher.exe",
+        "ZenlessZoneZero.exe"
+      ],
+      "_close_说明": "不留 python.exe：编排器自己也可能跑在 python 上，按镜像名杀会误杀。子进程由 kill_owned_process 按 PID 精确回收。",
+      "kill_owned_process": true,
+      "close_wait_sec": 5,
+      "close_on_failure": true,
+      "relaunch_if_quick_exit": 1,
+      "quick_exit_sec": 120
+    },
+    {
+      "name": "2. 终末地 Endfield（MaaEnd / MXU）",
+      "enabled": true,
+      "description": "启动 MaaEnd 后它会自动跑『全套日常』实例（配置里 autoRunOnLaunch=true），并自己拉起终末地游戏；无需任何点击。",
+      "_若要显式指定实例": "也可以在 args 里加 [\"--autostart\", \"-i\", \"全套日常\", \"--quit-after-run\"]（跑完自动退出），但当前依靠 autoRunOnLaunch 已满足，参数更少更稳。",
+      "_结束怎么判": "2026-10-14 实测：命中 tasks-completed 后 MXU 仍在运行、并且还在往自己的日志里写心跳，于是『日志静下来』这个条件永远不成立，收尾确认白等了 22 分钟。两条兜底：① success_on_process_exit —— 如果在 MXU 任务列表最后加一个内置的『结束进程』(选『自己』/kill_self)，MXU 跑完就整个退出，那个进程退出被直接当作本阶段完成；② settle_max_sec —— 就算它不退出，命中标记 180 秒后也强制放行，然后由收尾去结束 MaaEnd.exe。",
+      "path": "F:\\Tools\\MaaEnd-win-x86_64-v2.11.0\\MaaEnd.exe",
+      "args": [],
+      "cwd": "F:\\Tools\\MaaEnd-win-x86_64-v2.11.0",
+      "_提权_说明": "该 exe 被写了 HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers 的 ~ RUNASADMIN 兼容标记，父进程不提权就会弹 UAC。编排器以管理员运行时不会弹。",
+      "log_dir": "F:\\Tools\\MaaEnd-win-x86_64-v2.11.0\\debug",
+      "log_glob": "20??-??-??-*.log",
+      "success_patterns": [
+        "tasks-completed"
+      ],
+      "failure_patterns": [
+        "tasks-stopped"
+      ],
+      "manual_start": {
+        "enabled": false,
+        "hint": "",
+        "prompt_after_sec": 0
+      },
+      "timeout_sec": 10800,
+      "idle_timeout_sec": 2400,
+      "poll_sec": 3,
+      "settle_sec": 120,
+      "settle_min_sec": 30,
+      "settle_max_sec": 180,
+      "success_on_process_exit": true,
+      "success_on_exit_min_sec": 60,
+      "pause_on_failure": false,
+      "close_processes": [
+        "MaaEnd.exe"
+      ],
+      "close_extra_processes": [
+        "Endfield.exe"
+      ],
+      "kill_owned_process": true,
+      "close_wait_sec": 5,
+      "close_on_failure": true
+    }
+  ],
+  "on_all_done": {
+    "enabled": true,
+    "title": "日常全部完成",
+    "message": "三个游戏的日常脚本已依次执行完毕：绝区零 ZZZ → 终末地 Endfield → 异环 NTE。\n电脑将在倒计时结束后关机，如需取消请在编排器窗口点『取消关机』。",
+    "show_dialog": true,
+    "countdown_sec": 60,
+    "action": "shutdown",
+    "kill_processes": [
+      "HTGame.exe",
+      "Endfield.exe",
+      "ZenlessZoneZero.exe",
+      "MaaEnd.exe",
+      "OneDragon-Launcher.exe",
+      "ok-nte.exe"
+    ]
+  },
+  "_失败策略_说明": "无人值守策略：某个阶段失败（脚本自己报『存在失败』、等待超时、进程崩溃都一样）——不再停下等人，直接继续跑下一个阶段，最后照样弹提示 + 倒计时关机；弹窗里会列出未成功的阶段名，细节在 auto_daily.log。想改回『失败就停下等我点』，把对应阶段的 pause_on_failure 改回 true。"
+}
